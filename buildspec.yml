@@ -1,0 +1,29 @@
+# Pipeline de CI - Unyleya_Projeto_DevOps (AWS CodeBuild)
+# Faz o build da imagem Docker da aplicação MobEAD e publica no
+# repositório público do Amazon ECR Public.
+#
+# Variáveis de ambiente esperadas (definidas no projeto CodeBuild):
+#   ECR_PUBLIC_URI  ex.: public.ecr.aws/<alias>/unyleya_projeto_cicd
+version: 0.2
+
+phases:
+  pre_build:
+    commands:
+      - echo "Login no Amazon ECR Public"
+      - aws ecr-public get-login-password --region us-east-1 | docker login --username AWS --password-stdin public.ecr.aws
+      - IMAGE_TAG=$(echo "$CODEBUILD_RESOLVED_SOURCE_VERSION" | cut -c 1-7)
+      - IMAGE_TAG=${IMAGE_TAG:-latest}
+  build:
+    commands:
+      - echo "Build da imagem em $(date)"
+      - docker build -t "$ECR_PUBLIC_URI:$IMAGE_TAG" -t "$ECR_PUBLIC_URI:latest" .
+  post_build:
+    commands:
+      - echo "Push da imagem para o ECR Public"
+      - docker push "$ECR_PUBLIC_URI:$IMAGE_TAG"
+      - docker push "$ECR_PUBLIC_URI:latest"
+      - printf '[{"name":"mobead","imageUri":"%s"}]' "$ECR_PUBLIC_URI:$IMAGE_TAG" > imagedefinitions.json
+
+artifacts:
+  files:
+    - imagedefinitions.json
